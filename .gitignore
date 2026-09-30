@@ -5,6 +5,9 @@ __pycache__/
 venv/
 *.egg-info/
 
+# Generated sample logs, never committed
+data/raw/*.csv
+
 # Env & macOS
 .env
 .DS_Store
