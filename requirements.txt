@@ -1,0 +1,2 @@
+# DuckDB is the warehouse. The sample data generator only needs the standard library.
+duckdb>=1.0

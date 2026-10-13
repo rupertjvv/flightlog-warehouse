@@ -8,6 +8,10 @@ venv/
 # Generated sample logs, never committed
 data/raw/*.csv
 
+# Warehouse file (built locally)
+*.duckdb
+*.duckdb.wal
+
 # Env & macOS
 .env
 .DS_Store
