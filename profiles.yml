@@ -1,0 +1,15 @@
+# profiles.yml - Points dbt at the local flight log warehouse.
+#
+# Uses the same file as the ingest step, with an override for tests:
+#  - dev writes the typed tables into the staging schema
+#
+# Author: Rupert
+
+flightlog_warehouse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('FLIGHTLOG_WAREHOUSE_PATH', 'data/warehouse.duckdb') }}"
+      schema: staging
+      threads: 1

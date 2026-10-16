@@ -1,0 +1,14 @@
+# sources.yml - Names the raw samples loaded by the ingest step.
+#
+# Keeps the raw table as an explicit dependency of the staging model:
+#  - raw.flight_samples holds the original text values
+#
+# Author: Rupert
+
+version: 2
+
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: flight_samples

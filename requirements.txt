@@ -1,2 +1,3 @@
-# DuckDB is the warehouse. The sample data generator only needs the standard library.
+# DuckDB stores the raw logs; dbt builds the typed staging tables.
 duckdb>=1.0
+dbt-duckdb>=1.9,<2

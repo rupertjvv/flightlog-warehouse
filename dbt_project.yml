@@ -1,0 +1,23 @@
+# dbt_project.yml - Builds the typed flight log staging layer.
+#
+# Keeps the models and macros together in the local DuckDB project:
+#  - models/staging holds the typed samples
+#  - macros holds the raw column lookup
+#
+# Author: Rupert
+
+name: flightlog_warehouse
+version: '0.1.0'
+config-version: 2
+profile: flightlog_warehouse
+
+model-paths: [models]
+macro-paths: [macros]
+
+flags:
+  send_anonymous_usage_stats: false
+
+models:
+  flightlog_warehouse:
+    staging:
+      +materialized: table

@@ -12,6 +12,12 @@ data/raw/*.csv
 *.duckdb
 *.duckdb.wal
 
+# dbt build output and local profile identifier
+target/
+dbt_packages/
+logs/
+.user.yml
+
 # Env & macOS
 .env
 .DS_Store
