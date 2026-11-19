@@ -7,11 +7,17 @@ as the staging tests, and checks what the marts add on top of staging:
  - samples timed from their own flight's first sample
  - a flight key that holds when a later log is loaded
  - a one sample log building without a rate
+ - noise and tracking error against signals with known answers
+ - motor saturation judged against the protocol's range
 
 Author: Rupert
+
+Changes made: [Rupert]
+ - added checks for the per flight metrics
 """
 
 import csv
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -89,8 +95,10 @@ class TestMarts(unittest.TestCase):
                          [(4000, 2, 0.0)])
         self.assertEqual(self._query("SELECT table_schema, table_name FROM information_schema.tables "
                                      "WHERE table_schema IN ('staging', 'marts') ORDER BY ALL"),
-                         [("marts", "dim_flight"), ("marts", "fct_flight_samples"),
-                          ("staging", "stg_flight_samples")])
+                         [("marts", "dim_flight"), ("marts", "fct_flight_metrics"),
+                          ("marts", "fct_flight_samples"), ("staging", "stg_flight_samples")])
+        self.assertEqual(self._query("SELECT count(*), count(DISTINCT flight_id) FROM marts.fct_flight_metrics"),
+                         [(2, 2)])
 
     # Rupert - Created function, checks a log that starts well after power up is timed from its first sample
     def test_samples_timed_from_flight_start(self):
@@ -134,6 +142,59 @@ class TestMarts(unittest.TestCase):
                          [(1, 0.0, None)])
         self.assertEqual(self._query("SELECT time_us, elapsed_s FROM marts.fct_flight_samples"),
                          [(2500, 0.0)])
+
+    # Rupert - Created function, checks noise and tracking error on a log whose answers are known
+    def test_metrics_from_known_signals(self):
+        # a 10 deg/s tone at 300 Hz over a slow stick movement on roll, and pitch
+        # sitting a steady 5 deg/s off its setpoint, logged at 2 kHz for a second
+        rows = []
+        for i in range(2000):
+            t = i / 2000.0
+            stick = 100.0 * math.sin(2 * math.pi * 0.5 * t)
+            tone = 10.0 * math.sin(2 * math.pi * 300.0 * t)
+            rows.append([str(i * 500), "%.4f" % (stick + tone), "%.4f" % stick,
+                         "%.4f" % (stick + 5.0), "%.4f" % stick])
+        self._write("tone.csv", ["time_us", "gyro_roll", "setpoint_roll", "gyro_pitch", "setpoint_pitch"], rows)
+        self._build()
+        ((noise_roll, mean_roll, p95_roll, noise_pitch, mean_pitch, p95_pitch, noise_yaw, protocol, saturation),) = self._query(
+            "SELECT gyro_noise_rms_roll, tracking_error_mean_roll, tracking_error_p95_roll, "
+            "gyro_noise_rms_pitch, tracking_error_mean_pitch, tracking_error_p95_pitch, "
+            "gyro_noise_rms_yaw, motor_protocol, motor_saturation_pct FROM marts.fct_flight_metrics")
+
+        # the tone's RMS is 10 / sqrt(2), and the moving average takes the stick movement out
+        self.assertAlmostEqual(noise_roll, 10 / math.sqrt(2), delta=0.3)
+        self.assertLess(noise_pitch, 0.5)
+        # a sine's mean size is 2 / pi of its peak, and its 95th percentile is the peak
+        self.assertAlmostEqual(mean_roll, 20 / math.pi, delta=0.2)
+        self.assertAlmostEqual(p95_roll, 10.0, delta=0.01)
+        self.assertAlmostEqual(mean_pitch, 5.0, delta=0.001)
+        self.assertAlmostEqual(p95_pitch, 5.0, delta=0.001)
+
+        # no yaw or motor columns in this log, so those stay unknown
+        self.assertIsNone(noise_yaw)
+        self.assertEqual((protocol, saturation), (None, None))
+
+    # Rupert - Created function, checks saturation is judged against the protocol's full range
+    def test_saturation_against_protocol_range(self):
+        header = ["time_us", "motor[0]", "motor[1]", "motor[2]", "motor[3]"]
+        # motor 0 pinned at the top of DShot for a tenth of the log, the rest at idle
+        self._write("dshot.csv", header,
+                    [[str(i * 500), "2047" if i < 10 else "1200", "48", "48", "48"] for i in range(100)])
+        # the same share pinned at the top of PWM, with nothing outside 1000 to 2000
+        self._write("pwm.csv", header,
+                    [[str(i * 500), "2000" if i < 10 else "1500", "1500", "1500", "1500"] for i in range(100)])
+        # DShot that never passes 1500, which would read as pinned against its own busiest moment
+        self._write("busy.csv", header,
+                    [[str(i * 500), "1500", "1500", "1500", "900"] for i in range(100)])
+        self._build()
+        rows = self._query("SELECT f.source_file, m.motor_protocol, m.motor_saturation_pct "
+                           "FROM marts.fct_flight_metrics AS m "
+                           "JOIN marts.dim_flight AS f ON m.flight_id = f.flight_id ORDER BY 1")
+        self.assertEqual([row[:2] for row in rows],
+                         [("busy.csv", "dshot"), ("dshot.csv", "dshot"), ("pwm.csv", "pwm")])
+        # ten pinned samples out of 400 motor samples is 2.5 percent
+        for (_, _, pct), expected in zip(rows, (0.0, 2.5, 2.5)):
+            self.assertAlmostEqual(pct, expected)
 
 
 if __name__ == "__main__":
