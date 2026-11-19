@@ -1,16 +1,14 @@
 """
 generate_sample_logs.py - Writes synthetic FPV blackbox logs for testing the pipeline.
 
-The hard part of a data project is usually getting the data. This writes
-decoded blackbox logs that look realistic, so the pipeline can be built, tested
-and demonstrated without a drone or a flight controller.
+This writes decoded blackbox logs that look realistic, so the pipeline can be
+built, tested and demonstrated without a drone or a flight controller.
 
-The signals are synthetic and deliberately so: motor noise sits at a known
-frequency, the craft trails a smooth setpoint with a little lag, and the motors
-occasionally saturate. That gives the pipeline something real to measure
-(noise, tracking error, saturation) while staying fully reproducible from a
-seed. The columns are a simplified set of what `blackbox_decode` writes, with
-the axes named rather than numbered.
+Each flight has motor noise at a known frequency, a gyro that trails a smooth
+setpoint by a small lag, and motors that occasionally saturate, all from a
+seed. So the noise, tracking error and saturation the pipeline measures have
+known answers. The columns are a simplified set of what `blackbox_decode`
+writes, with the axes named rather than numbered.
 
 It has four parts:
  - generate_flight() builds the rows for one flight
@@ -48,7 +46,7 @@ def _manoeuvre(t, phase):
 
 # Rupert - Created function, yields one row per logged loop iteration for one flight
 def generate_flight(rng, duration_s=20.0, sample_rate_hz=2000.0):
-    # each flight gets its own character, drawn within believable ranges
+    # each flight gets its own settings, drawn within believable ranges
     motor_hz = rng.uniform(200.0, 550.0)       # fundamental motor noise frequency
     noise_amp = rng.uniform(3.0, 14.0)         # gyro noise amplitude, deg/s
     tracking_lag_s = rng.uniform(0.01, 0.05)   # how far the gyro trails the setpoint
