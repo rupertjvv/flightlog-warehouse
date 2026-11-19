@@ -1,10 +1,14 @@
-# dbt_project.yml - Builds the typed flight log staging layer.
+# dbt_project.yml - Builds the flight log staging layer and the marts on top of it.
 #
 # Keeps the models and macros together in the local DuckDB project:
 #  - models/staging holds the typed samples
-#  - macros holds the raw column lookup
+#  - models/marts holds the flight and sample tables
+#  - macros holds the raw column lookup and the schema naming
 #
 # Author: Rupert
+#
+# Changes made: [Rupert]
+#  - added the marts layer in its own schema
 
 name: flightlog_warehouse
 version: '0.1.0'
@@ -21,3 +25,6 @@ models:
   flightlog_warehouse:
     staging:
       +materialized: table
+    marts:
+      +materialized: table
+      +schema: marts
