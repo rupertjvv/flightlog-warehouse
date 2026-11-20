@@ -1,0 +1,79 @@
+# schema.yml - Data checks on the flight, sample and metrics marts.
+#
+# Covers the keys the marts join on and the values they work out:
+#  - flight_id is unique in dim_flight and fct_flight_metrics
+#  - every sample and metrics row belongs to a flight in dim_flight
+#  - every flight's source file is in staging
+#  - no flight has two samples at the same time
+#  - durations, elapsed times and saturation stay in range
+#
+# Author: Rupert
+
+version: 2
+
+models:
+  - name: dim_flight
+    columns:
+      - name: flight_id
+        data_tests:
+          - unique
+          - not_null
+      - name: source_file
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_flight_samples')
+                field: source_file
+      - name: sample_count
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 1
+      - name: duration_s
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 0
+
+  - name: fct_flight_samples
+    data_tests:
+      - unique_together:
+          arguments:
+            columns: [flight_id, time_us]
+    columns:
+      - name: flight_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_flight')
+                field: flight_id
+      - name: elapsed_s
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 0
+
+  - name: fct_flight_metrics
+    columns:
+      - name: flight_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_flight')
+                field: flight_id
+      - name: motor_protocol
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [dshot, pwm]
+      - name: motor_saturation_pct
+        data_tests:
+          - within_range:
+              arguments:
+                min_value: 0
+                max_value: 100

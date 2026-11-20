@@ -1,0 +1,55 @@
+# schema.yml - Data checks on the typed staging samples.
+#
+# These check the loaded data, so a bad log fails them even when every Python
+# test passes:
+#  - every sample has a source file and a timestamp
+#  - gyro and setpoint stay inside the gyro's 2000 deg/s full scale
+#  - motor outputs stay inside 0 to 2047, the top of the DShot range
+#
+# Author: Rupert
+
+version: 2
+
+models:
+  - name: stg_flight_samples
+    columns:
+      - name: source_file
+        data_tests:
+          - not_null
+      - name: time_us
+        data_tests:
+          - not_null
+          - within_range:
+              arguments:
+                min_value: 0
+
+      # the gyro reads at most 2000 deg/s either way, and Betaflight caps rates just under that
+      - name: gyro_roll
+        data_tests: &degrees_per_second
+          - within_range:
+              arguments:
+                min_value: -2000
+                max_value: 2000
+      - name: gyro_pitch
+        data_tests: *degrees_per_second
+      - name: gyro_yaw
+        data_tests: *degrees_per_second
+      - name: setpoint_roll
+        data_tests: *degrees_per_second
+      - name: setpoint_pitch
+        data_tests: *degrees_per_second
+      - name: setpoint_yaw
+        data_tests: *degrees_per_second
+
+      - name: motor_0
+        data_tests: &motor_output
+          - within_range:
+              arguments:
+                min_value: 0
+                max_value: 2047
+      - name: motor_1
+        data_tests: *motor_output
+      - name: motor_2
+        data_tests: *motor_output
+      - name: motor_3
+        data_tests: *motor_output
