@@ -18,7 +18,7 @@ or whether last month's tune tracked the sticks better.
  - `dim_flight` has one row per flight, `fct_flight_samples` one row per loop iteration, and
    `fct_flight_metrics` one row per flight with gyro noise, tracking error and motor saturation
  - `flows/refresh.py` runs the ingest, `dbt run` and `dbt test` as one Prefect flow, and skips dbt
-   when there are no new logs
+   when there are no new logs and the last run's checks passed
 
 ## Running it
 
@@ -27,7 +27,7 @@ Install the requirements into a Python 3.11 or newer venv, then:
 ```
 make sample-data   # eight synthetic 20 s flights at 2 kHz into data/raw/
 make pipeline      # load them, build the marts and run the 29 data checks
-make test          # the 31 unit, dbt and flow tests
+make test          # the 32 unit, dbt and flow tests
 ```
 
 `make pipeline` on the sample flights logs, among the Prefect lines:
@@ -51,8 +51,9 @@ an empty container, which is what CI runs.
    would be the point to make them incremental.
  - Noise is the RMS of the gyro after a 20 ms moving average comes off. betaflight-tune-kit takes
    the RMS about the mean, which over a whole flight mostly measures how hard it was flown.
- - The sample flights have their noise frequency, setpoint lag and motor saturation set from a
-   seed, so the metric tests check against answers known in advance. Their columns are a
-   simplified set of what `blackbox_decode` writes, with the axes named rather than numbered.
+ - The metric tests run small hand-written logs through the real dbt build, such as a 300 Hz tone
+   of known size or motors pinned for a set share of samples, so each metric is checked against
+   an answer worked out by hand. The sample flights come from a seeded generator, with a simplified
+   set of the columns `blackbox_decode` writes and the axes named rather than numbered.
 
 Rupert van Vuuren. BEng Electrical and Electronic Engineering, Stellenbosch University.
