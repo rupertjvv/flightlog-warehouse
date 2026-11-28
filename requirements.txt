@@ -1,3 +1,5 @@
-# DuckDB stores the raw logs; dbt builds the typed staging tables.
+# DuckDB stores the raw logs; dbt builds the typed staging tables and marts;
+# Prefect runs the ingest and dbt steps as one flow.
 duckdb>=1.0
 dbt-duckdb>=1.9,<2
+prefect>=3,<4
