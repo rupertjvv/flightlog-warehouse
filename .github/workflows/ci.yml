@@ -1,0 +1,42 @@
+# ci.yml - Runs the tests and builds the sample warehouse on each push to main and each PR.
+#
+#  - tests runs the unit, dbt and flow tests on the runner
+#  - warehouse builds the Docker image and runs the flow on sample data inside it
+#
+# Author: Rupert
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the requirements
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+  warehouse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build the image
+        run: docker build -t flightlog-warehouse .
+
+      # fails if the flow does, which includes any dbt data check failing
+      - name: Build the sample warehouse inside it
+        run: docker run --rm flightlog-warehouse
