@@ -1,10 +1,13 @@
 # Dockerfile - Builds the sample warehouse from an empty folder.
 #
-# Installs the requirements on a slim Python image. Running the image
-# generates the sample logs and runs the Prefect flow on them, so the
-# ingest, dbt run and dbt data checks all happen inside it.
+# Installs the requirements on a slim Python image. Running the image:
+#  - make sample-data writes the eight synthetic flights
+#  - make pipeline loads them, builds the marts and runs the dbt data checks
 #
 # Author: Rupert
+#
+# Changes made: [Rupert]
+#  - turned off the temporary Prefect server's telemetry
 
 FROM python:3.12-slim
 
