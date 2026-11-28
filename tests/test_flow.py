@@ -8,9 +8,13 @@ is written to a real Prefect server. It checks:
  - a second run over the same folder loads nothing and leaves dbt alone
  - a log added later is loaded and reaches the marts
  - marts left short by a failed run are rebuilt with no new logs
- - a failing data check fails the flow
+ - a failing data check fails the flow, and fails it again on a rerun
+ - a mart that has gone missing is rebuilt
 
 Author: Rupert
+
+Changes made: [Rupert]
+ - added the rerun after a failed check and the missing mart
 """
 
 import csv
@@ -105,11 +109,24 @@ class TestRefreshFlow(unittest.TestCase):
         self.assertEqual(self._query("SELECT count(*) FROM marts.fct_flight_metrics"), [(3,)])
 
     # Rupert - Created function, checks a gyro reading past full scale fails the flow at the data checks
+    # Rupert - Added a rerun, which has to run the failed checks again rather than skip them
     def test_failed_check_fails_flow(self):
         with (self.raw / "spike.csv").open("w", newline="") as handle:
             csv.writer(handle).writerows([["time_us", "gyro_roll"], ["0", "12.5"], ["500", "2500"]])
         with self.assertRaisesRegex(RuntimeError, "dbt test failed"):
             refresh.refresh(str(self.raw), self.warehouse)
+        # the marts were built before the checks failed, so only the record of a passed check can tell
+        with self.assertRaisesRegex(RuntimeError, "dbt test failed"):
+            refresh.refresh(str(self.raw), self.warehouse)
+
+    # Rupert - Created function, checks a mart dropped since the last run is rebuilt with no new logs
+    def test_missing_mart_is_rebuilt(self):
+        self._flights(2)
+        refresh.refresh(str(self.raw), self.warehouse)
+        with duckdb.connect(self.warehouse) as con:
+            con.execute("DROP TABLE marts.fct_flight_samples")
+        self.assertEqual(refresh.refresh(str(self.raw), self.warehouse), (0, True))
+        self.assertEqual(self._query("SELECT count(*) FROM marts.fct_flight_samples"), [(2000,)])
 
 
 if __name__ == "__main__":
