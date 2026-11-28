@@ -15,6 +15,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
+# the flow's temporary Prefect server sends usage telemetry by default, and on
+# the CI runner that heartbeat logged a database lock error mid run
+ENV PREFECT_SERVER_ANALYTICS_ENABLED=false
+
 # requirements first, so a code change does not reinstall them
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
